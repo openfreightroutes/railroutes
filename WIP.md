@@ -1,8 +1,15 @@
 # railroutes — WIP / handoff
 
-_Updated: 2026-09-02_
+_Updated: 2026-10-26_
 
 ## Current state
+- **2026-10-19 moved to the openfreightroutes org**: repo is now `openfreightroutes/railroutes` (GitHub redirects the
+  old URLs). Links, package.json repository/homepage and the network CDN URLs now use openfreightroutes; the old
+  `gh/mayurrawte/railroutes@networks-v1` CDN path still serves the published 0.2.1. Demo is at
+  https://openfreightroutes.github.io/railroutes/; mayurrawte.is-a.dev/railroutes redirects there (user-site page).
+  npm trusted publishing still names `mayurrawte/railroutes` until re-linked to `openfreightroutes/railroutes`
+  (workflow publish.yml, environment empty) — publish.yml fails until then. MCP name stays
+  `io.github.mayurrawte/railroute`.
 - **2026-09-03 SHIPPED (v0.2.1 release)**: railroute-ts 0.2.1 (sameGauge ±5 mm), @railroute-ts/cis 2026.9.0, @railroute-ts/mcp 0.2.0 all on npm; #14 closed. Details:
   `mergeNetworks(networks, {bridgeKm})` in core (tests green) joins packs and bridges border dead-ends.
   `packages/cis` = @railroute-ts/cis (RU tiled ×8 + KZ BY UA MD GE AM AZ UZ KG TJ TM via Overpass
@@ -73,7 +80,7 @@ _Updated: 2026-09-02_
   routing, stations (UIC codes/names), K-shortest (Yen's), multi-leg, two bundled
   networks (Europe 8.6 MB/1.37 gz + Rhine-Alpine corridor).
 - npm downloads: 269 (week of 17 Aug) → 162 (week of 24 Aug). No promotion done yet.
-- **Interactive demo live**: https://mayurrawte.is-a.dev/railroutes/ (examples/web-demo,
+- **Interactive demo live**: https://openfreightroutes.github.io/railroutes/ (examples/web-demo,
   auto-deploys via Pages on push). Station pickers, draggable pins, speed slider,
   coverage + snap-distance guards, alternatives toggle.
 - Issues: all feature issues closed. Only **#7 open** (npm publish automation).
@@ -83,7 +90,7 @@ _Updated: 2026-09-02_
    issues #9–#14 (pipeline generalisation → India bundled → North America via NARN/CDN → China via CDN → networks-v1 release → multimodal showcase). Start with #9.
 1. **#7 — CI publishing**: Mayur links the npm Trusted Publisher for `railroute-ts`
    (npmjs.com → package → Access → Trusted Publisher: GitHub Actions, repo
-   `mayurrawte/railroutes`, workflow `publish.yml`, environment EMPTY), then add
+   `openfreightroutes/railroutes`, workflow `publish.yml`, environment EMPTY), then add
    `.github/workflows/publish.yml` — copy searoute-ts's publish.yml but with
    `working-directory: railroute-ts`. ⚠️ Do NOT set `registry-url` in setup-node
    (its authToken placeholder silently disables OIDC); needs npm ≥ 11.5.1.
