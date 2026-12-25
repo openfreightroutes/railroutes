@@ -74,21 +74,44 @@ function buildGraph(network: RailNetwork): Graph {
   return g;
 }
 
+const OTHER_TRACK_KM = 1;
+
 function snap(
   g: Graph,
   p: Position,
   endpoint: 'origin' | 'destination',
   maxSnapDistanceKm?: number,
-): { key: string; km: number } {
-  let best = '', bestKm = Infinity;
+): Map<string, number> {
+  let bestKm = Infinity;
+  const near: Array<[string, number]> = [];
   for (const [k, c] of g.coord) {
     const d = distKm(c, p);
-    if (d < bestKm) { bestKm = d; best = k; }
+    if (d < bestKm) bestKm = d;
+    if (d <= bestKm + OTHER_TRACK_KM) near.push([k, d]);
   }
   if (maxSnapDistanceKm !== undefined && bestKm > maxSnapDistanceKm) {
     throw new SnapFailedError(endpoint, bestKm, maxSnapDistanceKm);
   }
-  return { key: best, km: bestKm };
+  // Nearest node first, then every node up to OTHER_TRACK_KM further: the closest track of a
+  // double line may only meet the other one at a distant junction. The value is a search cost,
+  // twice the extra distance, so starting further along the same line never pays off.
+  const limit = Math.min(bestKm + OTHER_TRACK_KM, maxSnapDistanceKm ?? Infinity);
+  return new Map(near.filter(([, d]) => d <= limit).sort((a, b) => a[1] - b[1]).map(([k, d]) => [k, 2 * (d - bestKm)]));
+}
+
+function snapEnds(
+  g: Graph,
+  o: Position,
+  d: Position,
+  maxSnapDistanceKm?: number,
+): [Map<string, number>, Map<string, number>] {
+  const from = snap(g, o, 'origin', maxSnapDistanceKm);
+  const to = snap(g, d, 'destination', maxSnapDistanceKm);
+  // Points this close share tracks, and any shared one would answer 0 km.
+  if ([...from.keys()].some((k) => to.has(k))) {
+    return [new Map([[...from][0]]), new Map([[...to][0]])];
+  }
+  return [from, to];
 }
 
 const edgeKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -138,26 +161,32 @@ interface RouteConstraints {
 
 function dijkstra(
   g: Graph,
-  src: string,
-  dst: string,
+  from: Map<string, number>,
+  to: Map<string, number>,
   c: RouteConstraints = {},
 ): { km: number; path: string[] } | null {
   const penalty = c.gaugePenaltyKm ?? 0;
   // state = node + (last gauge, only when a penalty makes it matter)
   const sk = (node: string, gauge: string) => (penalty ? `${node} ${gauge}` : node);
-  const dist = new Map<string, number>([[sk(src, ''), 0]]);
+  const dist = new Map<string, number>();
   const prev = new Map<string, string>(); // state -> state
-  const nodeOf = new Map<string, string>([[sk(src, ''), src]]);
+  const nodeOf = new Map<string, string>();
   const pq = new MinHeap();
-  pq.push([0, src, '']);
+  for (const [node, cost] of from) {
+    dist.set(sk(node, ''), cost);
+    nodeOf.set(sk(node, ''), node);
+    pq.push([cost, node, '']);
+  }
   const done = new Set<string>();
-  let final: string | null = null;
+  let final: string | null = null, finalKm = Infinity;
   while (pq.size) {
     const [du, u, ug] = pq.pop();
     const us = sk(u, ug);
-    if (u === dst) { final = us; break; }
+    if (du >= finalKm) break;
     if (done.has(us)) continue;
     done.add(us);
+    const arrival = du + (to.get(u) ?? Infinity);
+    if (arrival < finalKm) { final = us; finalKm = arrival; }
     for (const e of g.adj.get(u) ?? []) {
       if (c.banned && c.banned.has(edgeKey(u, e.to))) continue;
       if (c.electrifiedOnly && e.electrified !== true) continue;
@@ -183,7 +212,7 @@ function dijkstra(
     cur = prev.get(cur)!;
     path.push(nodeOf.get(cur)!);
   }
-  return { km: dist.get(final)!, path: path.reverse() };
+  return { km: dist.get(final)! - from.get(nodeOf.get(cur)!)!, path: path.reverse() };
 }
 
 // ---- stations ----
@@ -278,13 +307,12 @@ export function railRoute(
   const o = typeof origin === 'string' ? resolveStation(origin) : origin;
   const d = typeof destination === 'string' ? resolveStation(destination) : destination;
   const g = buildGraph(options.network);
-  const oSnap = snap(g, o, 'origin', options.maxSnapDistanceKm);
-  const dSnap = snap(g, d, 'destination', options.maxSnapDistanceKm);
-  const result = dijkstra(g, oSnap.key, dSnap.key, constraintsOf(options));
+  const result = dijkstra(g, ...snapEnds(g, o, d, options.maxSnapDistanceKm), constraintsOf(options));
   if (!result) throw new NoRouteError();
   const feature = decorate(g, result.km, result.path, options);
-  feature.properties.originSnapKm = oSnap.km;
-  feature.properties.destinationSnapKm = dSnap.km;
+  const c = feature.geometry.coordinates;
+  feature.properties.originSnapKm = distKm(o, c[0]);
+  feature.properties.destinationSnapKm = distKm(d, c[c.length - 1]);
   if (originStation) feature.properties.originStation = originStation.name;
   if (destinationStation) feature.properties.destinationStation = destinationStation.name;
   return feature;
@@ -423,11 +451,9 @@ export function railRouteAlternatives(
   const o = typeof origin === 'string' ? resolveStation(origin) : origin;
   const d = typeof destination === 'string' ? resolveStation(destination) : destination;
   const g = buildGraph(options.network);
-  const src = snap(g, o, 'origin', options.maxSnapDistanceKm).key;
-  const dst = snap(g, d, 'destination', options.maxSnapDistanceKm).key;
-
-  const best = dijkstra(g, src, dst, base);
+  const best = dijkstra(g, ...snapEnds(g, o, d, options.maxSnapDistanceKm), base);
   if (!best) throw new NoRouteError();
+  const dst = new Map([[best.path[best.path.length - 1], 0]]);
 
   const accepted: Array<{ km: number; path: string[] }> = [best];
   const candidates: Array<{ km: number; path: string[] }> = [];
@@ -447,7 +473,7 @@ export function railRouteAlternatives(
       const rootSet = new Set(rootPath.slice(0, -1));
       for (const n of rootSet) for (const { to } of g.adj.get(n) ?? []) banned.add(edgeKey(n, to));
 
-      const spurResult = dijkstra(g, spur, dst, { ...base, banned });
+      const spurResult = dijkstra(g, new Map([[spur, 0]]), dst, { ...base, banned });
       if (!spurResult) continue;
       const path = [...rootPath.slice(0, -1), ...spurResult.path];
       const pk = path.join('>');
@@ -487,7 +513,8 @@ export function railRouteMulti(
     legs.push(leg.properties.length);
     total += leg.properties.length;
     const c = leg.geometry.coordinates;
-    coordinates.push(...(i === 0 ? c : c.slice(1)));
+    const last = coordinates[coordinates.length - 1];
+    coordinates.push(...(last && key(last) === key(c[0]) ? c.slice(1) : c));
   }
   const properties: RailRouteFeature['properties'] = {
     length: total,

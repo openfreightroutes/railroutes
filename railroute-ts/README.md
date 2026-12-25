@@ -58,7 +58,7 @@ railRoute('5100065', '8101003', { network: EUROPE_NETWORK });  // Warszawa Centr
 
 - 🛤️ **Realistic rail routes** over actual track geometry, not straight lines.
 - 🗺️ **Returns GeoJSON** — drop straight into Leaflet, Mapbox, deck.gl, MapLibre.
-- 🚉 Snaps origin/destination to the nearest point on the network.
+- 🚉 Snaps origin/destination to the network, using whichever track at a station gives the shortest route.
 - ⏱️ ETA from average speed.
 - 🛤️ K-shortest alternatives — `railRouteAlternatives(a, b, { k: 3 })` (Yen's algorithm).
 - 🧭 Multi-leg itineraries — `railRouteMulti([a, b, c])`, per-leg distances in `properties.legs`.
@@ -126,15 +126,16 @@ registerStations(INDIA_STATIONS);   // 8,476 stations, IR codes from OSM `ref`
 
 railRoute('NDLS', 'CSMT', { network: INDIA_NETWORK, speedKmh: 55 });
 // New Delhi → Mumbai CSMT ≈ 1,434 km (IR timetable: 1,384 km), ~26 h at freight speed
-railRoute('HWH', 'MAS', { network: INDIA_NETWORK });   // Howrah → Chennai Central ≈ 1,747 km
+railRoute('HWH', 'MAS', { network: INDIA_NETWORK });   // Howrah → Chennai Central ≈ 1,742 km
 railRoute('SBC', [72.84, 18.94], { network: INDIA_NETWORK }); // codes and coordinates mix freely
 ```
 
-Accuracy on trunk corridors is within ±6 % of Indian Railways timetable
-distances (Delhi–Mumbai +4 %, Delhi–Howrah −0 %, Ahmedabad–Mumbai Central 0 %,
-Delhi–Jammu −1 %, Secunderabad–Howrah +2 %). Where OSM lacks a `usage=main` tag
-on a link the route detours — Bengaluru–Chennai is currently +36 % for that
-reason; fixes are OSM edits, and the network is rebuilt from OSM on each release.
+Accuracy: 41 of 47 published trunk-line stretches are within 5 % (median error
+0.8 %); versions up to 0.2.1 managed 22, because a station could be tied to the
+wrong track of a double line. Where OSM has a gap or lacks a `usage=main` tag the
+route still detours (Pune–Solapur +246 %, Cuttack–Bhubaneswar +138 %), so check a
+distance before you rely on it:
+[#17](https://github.com/openfreightroutes/railroutes/issues/17).
 Gauge is carried per edge (broad 1676 mm dominates; remaining metre-gauge shows
 up as `gaugeChanges`). Coverage box: 68–95E, 8–34N; Sri Lanka, Pakistan and
 Bangladesh mainlines are not connected to the Indian graph.
@@ -196,7 +197,8 @@ railRoute(a, b, { network: EUROPE_NETWORK, gaugeChangePenaltyKm: 200 });  // pen
 
 ### Snap distance
 
-Inputs are snapped to the nearest rail node. Results report how far that was
+Inputs are snapped to the nearest rail node, or to one up to 1 km further away when
+that saves a detour (the other track of a double line). Results report how far that was
 (`properties.originSnapKm` / `destinationSnapKm`), and you can refuse points that
 are too far from the network — e.g. a point in the sea, or outside the bundled
 coverage — instead of getting a confident route from the wrong place:

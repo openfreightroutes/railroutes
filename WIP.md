@@ -1,8 +1,16 @@
 # railroutes — WIP / handoff
 
-_Updated: 2026-10-26_
+_Updated: 2026-12-25_
 
 ## Current state
+- **2026-12-25 accuracy work (branch `feat/accuracy-benchmark`, nothing released)**: draft paper in
+  `docs/paper/draft.md`, measurements in `network/benchmark/`. With 0.2.1 the India pack is within 5 % on only 22 of 47
+  trunk stretches (NDLS–ALJN 590 km instead of 131). Three causes: stations tied to one track of a double line (fixed
+  in the library: `snap` now returns every track within 1 km, 41/47 with the current pack), hidden breaks inside the
+  main component (new pass 3 in `build-network.py`, 43/47), and untagged mainline (`fetch-candidates.py` now uses
+  4° tiles and resumes; 44 of 64 India tiles done, all of 82°E and west, where it gives 30/31).
+  Next: finish the India tiles, rebuild all packs with pass 3, then release railroute-ts and the packs (needs npm
+  trusted publishing re-linked). Before submitting the paper: official distances instead of Wikipedia, literature search.
 - **2026-10-19 moved to the openfreightroutes org**: repo is now `openfreightroutes/railroutes` (GitHub redirects the
   old URLs). Links, package.json repository/homepage and the network CDN URLs now use openfreightroutes; the old
   `gh/mayurrawte/railroutes@networks-v1` CDN path still serves the published 0.2.1. Demo is at

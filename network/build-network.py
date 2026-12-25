@@ -12,7 +12,7 @@ CANDIDATES.json (from fetch-candidates.py: railway=rail ways with no usage/servi
 are admitted only where a connected chain of them joins two different mainline
 components — i.e. it closes an OSM tagging gap. Everything else in it is ignored.
 """
-import json, math, sys, datetime
+import heapq, json, math, os, sys, datetime
 from collections import defaultdict
 sys.setrecursionlimit(100000)
 
@@ -20,6 +20,7 @@ SRC, OUT = sys.argv[1], sys.argv[2]
 FERRIES = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != '-' else None
 REGION = json.load(open(sys.argv[4])) if len(sys.argv) > 4 and sys.argv[4] != '-' else None
 CANDIDATES = sys.argv[5] if len(sys.argv) > 5 else None
+MAX_PASS = int(os.environ.get('MAX_PASS', 3))  # benchmark only: 0 = no stitching, 2 = without pass 3
 
 def dist_km(a, b):
     dx = (b[0]-a[0]) * math.cos(math.radians((a[1]+b[1])/2)) * 111.32
@@ -241,7 +242,7 @@ def find(x):
         parent[x] = parent[parent[x]]; x = parent[x]
     return x
 merged_nodes = 0
-for (gx, gy), ns in grid.items():
+for (gx, gy), ns in grid.items() if MAX_PASS else ():
     for n in ns:
         if deg[n] != 1: continue
         for dx in (-1, 0, 1):
@@ -269,7 +270,7 @@ while True:
     for n in main:
         c = node_coord[n]; mgrid[(int(c[0] / bcell), int(c[1] / bcell))].append(n)
     new_edges, remap = [], {}
-    for comp in comps[1:]:
+    for comp in comps[1:] if MAX_PASS else ():
         if len(comp) < MIN_COMP_EDGES: continue
         best = (BRIDGE_KM, None, None)
         for n in comp:
@@ -294,6 +295,59 @@ while True:
 print(f"stitch pass 2: bridged {bridged} components (gap ≤ {BRIDGE_KM} km); "
       f"{len(comps)} components remain, main has {len(main)} nodes")
 kept = [e for e in edges if e[0] in main]
+
+# pass 3: repair breaks INSIDE the main component. Passes 1-2 only see a break when it
+# splits the network in two; if any detour still links both sides (Pune-Solapur: 910 km
+# around a 263 km line) it stays hidden. Join a dead end to a nearby node when the
+# way round by rail is far longer than the gap. Across more than MERGE_KM both ends must
+# be dead ends that point at each other, or facing city termini would be joined.
+MIN_DETOUR_KM, DETOUR_FACTOR, MAX_ANGLE = 5.0, 10, 35
+adj = defaultdict(list); gauges = defaultdict(set); heading = {}
+for a, b, coords, gauge, *_ in kept:
+    km = sum(dist_km(coords[i], coords[i+1]) for i in range(len(coords)-1))
+    adj[a].append((b, km)); adj[b].append((a, km))
+    if gauge: gauges[a].add(gauge); gauges[b].add(gauge)
+    for n, back in ((a, coords), (b, coords[::-1])):
+        if deg[n] != 1: continue
+        end = back[0]
+        p = next((c for c in back if dist_km(c, end) >= 0.1), back[-1])
+        heading[n] = math.atan2(end[1]-p[1], (end[0]-p[0]) * math.cos(math.radians(end[1])))
+def off_course(n, m):
+    a, b = node_coord[n], node_coord[m]
+    t = math.atan2(b[1]-a[1], (b[0]-a[0]) * math.cos(math.radians(a[1]))) - heading[n]
+    return abs(math.degrees(math.atan2(math.sin(t), math.cos(t))))
+rgrid = defaultdict(list)
+for n in adj:
+    c = node_coord[n]; rgrid[(int(c[0] / bcell), int(c[1] / bcell))].append(n)
+done = {}
+for n in heading if MAX_PASS >= 3 else ():
+    c = node_coord[n]; gx, gy = int(c[0] / bcell), int(c[1] / bcell); near = []
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for m in rgrid.get((gx + dx, gy + dy), ()):
+                gap = dist_km(c, node_coord[m])
+                if m == n or gap > BRIDGE_KM or (gauges[n] and gauges[m] and not gauges[n] & gauges[m]): continue
+                if gap <= MERGE_KM or (m in heading and off_course(n, m) <= MAX_ANGLE and off_course(m, n) <= MAX_ANGLE): near.append((gap, m))
+    if not near: continue
+    limit = max(MIN_DETOUR_KM, DETOUR_FACTOR * max(near)[0])
+    reach, heap = {}, [(0, 0, n)]; tick = 0
+    while heap:
+        km, _, u = heapq.heappop(heap)
+        if u in reach: continue
+        reach[u] = km
+        for v, w in adj[u]:
+            if v not in reach and km + w <= limit: tick += 1; heapq.heappush(heap, (km + w, tick, v))
+    for gap, m in sorted(near, key=lambda x: x[0]):
+        if reach.get(m, limit) >= max(MIN_DETOUR_KM, DETOUR_FACTOR * gap):
+            if (m, n) not in done: done[n, m] = gap
+            break
+for (n, m), gap in done.items():
+    if gap > MERGE_KM: kept.append((n, m, [node_coord[n], node_coord[m]], None, None, False))
+    else: parent[find(n)] = find(m)
+kept = [rewire(e, find(e[0]), find(e[1])) for e in kept if find(e[0]) != find(e[1])]
+if os.environ.get('REPAIRS_OUT'):
+    json.dump([[*node_coord[n], *node_coord[m], round(gap, 4)] for (n, m), gap in done.items()], open(os.environ['REPAIRS_OUT'], 'w'))
+print(f"stitch pass 3: repaired {len(done)} breaks inside the main network")
 
 # contract degree-2 chains, but only across edges with IDENTICAL properties
 deg = defaultdict(int)

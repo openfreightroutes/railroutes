@@ -1,0 +1,12 @@
+{
+  "source": "Route tables in the Wikipedia articles on each line, read 2026-12-25. Secondary source; most tables cite no official document.",
+  "lines": {
+    "Howrah-Chennai": [["HWH", 0], ["KGP", 116], ["BLS", 231], ["CTC", 409], ["BBS", 437], ["KUR", 456], ["VSKP", 881], ["BZA", 1230], ["GDR", 1523], ["MAS", 1661]],
+    "Howrah-Nagpur-Mumbai": [["HWH", 0], ["KGP", 116], ["TATA", 250], ["ROU", 413], ["BSP", 720], ["R", 830], ["NGP", 1131], ["BSL", 1524], ["KYN", 1915], ["CSMT", 1968]],
+    "New Delhi-Mumbai": [["NDLS", 0], ["NZM", 7], ["MTJ", 141], ["KOTA", 465], ["RTM", 732], ["BRC", 993], ["ST", 1122], ["DRD", 1266], ["DDR", 1380], ["MMCT", 1386]],
+    "New Delhi-Chennai": [["NDLS", 0], ["MTJ", 141], ["BPL", 703], ["ET", 794], ["NGP", 1091], ["WL", 1543], ["BZA", 1751], ["NLR", 2006], ["GDR", 2044], ["MAS", 2182]],
+    "New Delhi-Howrah via Patna": [["NDLS", 0], ["ALJN", 131], ["ETW", 301], ["PRYJ", 635], ["DDU", 786], ["PNBE", 999], ["KIUL", 1123], ["ASN", 1330], ["BWN", 1437], ["HWH", 1532]],
+    "Mumbai-Chennai": [["CSMT", 0], ["KYN", 53], ["PUNE", 192], ["SUR", 455], ["GTL", 833], ["GY", 862], ["HX", 1017], ["RU", 1141], ["AJJ", 1213], ["MAS", 1281]],
+    "Chennai-Bengaluru": [["MAS", 0], ["SBC", 361]]
+  }
+}
