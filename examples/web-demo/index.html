@@ -2,33 +2,78 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>railroute-ts — interactive rail routing demo</title>
-    <meta name="description" content="Click two points or pick two stations in Europe, India, North America or China and get the shortest rail route over the OpenStreetMap / FRA railway networks. Powered by railroute-ts." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewstation-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Close a railway line and watch the train find another way. Shortest rail routes over the real track of Europe, India, China, North America and Russia/CIS, computed in your browser by railroute-ts."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7'/%3E%3Cpath d='M11 5v22M21 5v22M7 10h18M7 16h18M7 22h18' stroke='%23ffa229' stroke-width='3'/%3E%3C/svg%3E" />
+    <title>railroute-ts — close a line, see where trains go</title>
   </head>
   <body>
-    <div id="map"></div>
-    <div id="panel">
-      <h1>railroute-ts</h1>
-      <p class="sub">Shortest <em>rail</em> route, computed in your browser.<br/>
-        <a href="https://github.com/openfreightroutes/railroutes" target="_blank" rel="noopener">GitHub</a> ·
-        <a href="https://www.npmjs.com/package/railroute-ts" target="_blank" rel="noopener">npm</a></p>
+    <div id="app">
+      <header class="top">
+        <strong>railroute-ts</strong>
+        <nav>
+          <a href="https://github.com/openfreightroutes/railroutes" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://www.npmjs.com/package/railroute-ts" target="_blank" rel="noopener">npm</a>
+        </nav>
+      </header>
 
-      <label class="row region">region <select id="region"></select></label>
+      <main id="map-wrap">
+        <div id="map"></div>
+        <div id="hint" class="hint-overlay"></div>
+        <div id="journey" class="journey" hidden>
+          <button id="play" aria-label="Pause the train"></button>
+          <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position on the journey" />
+          <output id="hour"></output>
+        </div>
+      </main>
 
-      <div class="station-row">
-        <input id="from" list="stations" placeholder="From station… (or click map)" autocomplete="off" />
-        <button id="swap" title="Swap">⇅</button>
-      </div>
-      <input id="to" list="stations" placeholder="To station…" autocomplete="off" />
-      <datalist id="stations"></datalist>
+      <aside id="sidebar" inert>
+        <h1>Close a line. See where trains go.</h1>
 
-      <div id="presets"></div>
+        <div id="regions" class="presets" role="group" aria-label="Rail network"></div>
 
-      <label class="row"><input type="checkbox" id="alts" /> show 2 alternatives</label>
-      <label class="row speed">speed <input type="range" id="speed" min="40" max="200" step="10" value="80" /> <span id="speedv">80</span> km/h</label>
+        <div class="route-inputs">
+          <div class="station-field">
+            <label for="from">From</label>
+            <input id="from" placeholder="Station" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="from-options" />
+            <ul id="from-options" class="station-options" role="listbox" hidden></ul>
+          </div>
+          <button id="swap" class="swap" aria-label="Swap from and to">⇄</button>
+          <div class="station-field">
+            <label for="to">To</label>
+            <input id="to" placeholder="Station" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-options" />
+            <ul id="to-options" class="station-options" role="listbox" hidden></ul>
+          </div>
+        </div>
 
-      <div id="result">Pick two stations, a preset, or click the map twice. Drag the pins to adjust.</div>
+        <div id="presets" class="presets"></div>
+
+        <section id="results" class="results" aria-live="polite"></section>
+
+        <div class="actions">
+          <button id="share" class="btn btn-primary">Copy link</button>
+          <button id="reopen" class="btn" hidden>Reopen all lines</button>
+        </div>
+
+        <section class="before">
+          <h2>Before and after</h2>
+          <p>Version 0.2.1 could leave a station on the wrong track of a double line, and the train went a long way round. Its distance is struck out, beside the published one. The fix is on GitHub and not on npm yet.</p>
+          <div id="examples"></div>
+        </section>
+
+        <label class="speed">Train speed, km/h <input id="speed" type="number" min="10" max="350" step="5" value="80" /></label>
+
+        <footer>
+          Track: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors
+          (ODbL) and the US <a href="https://www.bts.gov/" target="_blank" rel="noopener">FRA/BTS</a>.
+          Land: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.
+          Shortest by distance, not a timetable.
+        </footer>
+      </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
