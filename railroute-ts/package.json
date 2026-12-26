@@ -31,8 +31,6 @@
     "overpass",
     "geojson",
     "dijkstra",
-    "k-shortest",
-    "yen-algorithm",
     "shortest-path",
     "itinerary",
     "eta",

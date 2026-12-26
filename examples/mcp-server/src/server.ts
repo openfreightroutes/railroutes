@@ -33,7 +33,7 @@ export function createServer(): McpServer {
     {
       title: 'Alternative rail routes',
       description:
-        'Return up to k distinct railway routes between two points (Yen\'s K-shortest), sorted by distance — e.g. Gotthard vs. Lötschberg–Simplon across the Alps.',
+        'Return up to k railway routes over different lines between two points, sorted by distance — e.g. Gotthard vs. Lötschberg–Simplon across the Alps.',
       inputSchema: railRouteAlternativesInputSchema,
     },
     async (args) => runRailRouteAlternatives(args),

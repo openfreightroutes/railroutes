@@ -65,7 +65,7 @@ in one stack.
 - UIC station codes as inputs (the rail equivalent of searoute-ts's UN/LOCODE ports)
 - Gauge-break awareness (1435/1520/1668/1000 mm) and electrification properties
 - Train-ferry links (Messina, Trelleborg, …)
-- K-shortest alternatives and multi-leg itineraries
+- Alternative routes and multi-leg itineraries
 
 ## References
 

@@ -187,7 +187,7 @@ export const railRouteAlternativesInputSchema = {
 const RailRouteAlternativesArgs = z.object(railRouteAlternativesInputSchema);
 export type RailRouteAlternativesArgs = z.infer<typeof RailRouteAlternativesArgs>;
 
-/** Compute up to `k` distinct routes (Yen's K-shortest). Pure — safe to unit-test directly. */
+/** Compute up to `k` routes over different lines. Pure — safe to unit-test directly. */
 export function runRailRouteAlternatives(args: RailRouteAlternativesArgs): ToolResult {
   try {
     const routes = railRouteAlternatives(args.origin as Position | string, args.destination as Position | string, {

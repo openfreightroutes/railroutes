@@ -5,9 +5,11 @@ _Updated: 2026-12-26_
 ## Current state
 - **2026-12-26 demo redesign (branch `feat/demo-close-a-line`)**: click the route to close a line, before/after examples
   from 0.2.1 in `src/before.json`. When the accuracy fix is released, drop "not on npm yet" from `index.html`.
-  The demo leaves out two library features that need work: `railRouteAlternatives` returns the same route on the
-  parallel track (three routes of 1,175 km, 19 s, Rotterdam–Genoa), and `gaugeChanges` counts every hop between
-  mixed-gauge tracks at Irun–Hendaye (11 for Lisbon–Warsaw).
+  The demo leaves out `gaugeChanges`: it counts every hop between mixed-gauge tracks at Irun–Hendaye (11 for
+  Lisbon–Warsaw).
+- **2026-12-26 `railRouteAlternatives` rewritten**: it returned the same route on the other track (three of 1,175 km, 19 s,
+  Rotterdam–Genoa). Now it searches again with earlier lines 10 % dearer per pass and keeps routes at least 20 % new
+  (1,175/1,197/1,250 km, under 1 s). About 1 % of alternatives still double back where the map lacks a crossover.
 - **2026-12-25 accuracy work (merged in #22, nothing released)**: draft paper in
   `docs/paper/draft.md`, measurements in `network/benchmark/`. With 0.2.1 the India pack is within 5 % on only 22 of 47
   trunk stretches (NDLS–ALJN 590 km instead of 131). Three causes: stations tied to one track of a double line (fixed
