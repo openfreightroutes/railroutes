@@ -1,9 +1,14 @@
 # railroutes — WIP / handoff
 
-_Updated: 2026-12-25_
+_Updated: 2026-12-26_
 
 ## Current state
-- **2026-12-25 accuracy work (branch `feat/accuracy-benchmark`, nothing released)**: draft paper in
+- **2026-12-26 demo redesign (branch `feat/demo-close-a-line`)**: click the route to close a line, before/after examples
+  from 0.2.1 in `src/before.json`. When the accuracy fix is released, drop "not on npm yet" from `index.html`.
+  The demo leaves out two library features that need work: `railRouteAlternatives` returns the same route on the
+  parallel track (three routes of 1,175 km, 19 s, Rotterdam–Genoa), and `gaugeChanges` counts every hop between
+  mixed-gauge tracks at Irun–Hendaye (11 for Lisbon–Warsaw).
+- **2026-12-25 accuracy work (merged in #22, nothing released)**: draft paper in
   `docs/paper/draft.md`, measurements in `network/benchmark/`. With 0.2.1 the India pack is within 5 % on only 22 of 47
   trunk stretches (NDLS–ALJN 590 km instead of 131). Three causes: stations tied to one track of a double line (fixed
   in the library: `snap` now returns every track within 1 km, 41/47 with the current pack), hidden breaks inside the
