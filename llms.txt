@@ -40,8 +40,8 @@ import 'railroute-ts/stations/corridor';  // registers 3,416 corridor stations
 railRoute('8400530', '8301700', { network: CORRIDOR_NETWORK }); // Rotterdam Centraal → Milano Centrale
 railRoute('Basel SBB', 'Milano Centrale', { network: CORRIDOR_NETWORK });
 
-// K-shortest alternatives (Yen's) and multi-leg itineraries
-railRouteAlternatives(a, b, { network: EUROPE_NETWORK, k: 3 }); // Feature[], sorted by length
+// Alternative routes over different lines, and multi-leg itineraries
+railRouteAlternatives(a, b, { network: EUROPE_NETWORK, k: 3 }); // Feature[], shortest first; can be fewer than k
 railRouteMulti([a, b, c], { network: EUROPE_NETWORK });         // one Feature, properties.legs = per-leg km
 
 // gauge / electrification / ferry awareness (network edges carry OSM tags)

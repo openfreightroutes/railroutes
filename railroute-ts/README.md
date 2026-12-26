@@ -60,7 +60,7 @@ railRoute('5100065', '8101003', { network: EUROPE_NETWORK });  // Warszawa Centr
 - 🗺️ **Returns GeoJSON** — drop straight into Leaflet, Mapbox, deck.gl, MapLibre.
 - 🚉 Snaps origin/destination to the network, using whichever track at a station gives the shortest route.
 - ⏱️ ETA from average speed.
-- 🛤️ K-shortest alternatives — `railRouteAlternatives(a, b, { k: 3 })` (Yen's algorithm).
+- 🛤️ Alternative routes — `railRouteAlternatives(a, b, { k: 3 })`, each on a different line, not just the other track.
 - 🧭 Multi-leg itineraries — `railRouteMulti([a, b, c])`, per-leg distances in `properties.legs`.
 - 🧊 Zero runtime dependencies.
 
@@ -93,13 +93,15 @@ railRoute('Basel SBB', 'Milano Centrale', { network: EUROPE_NETWORK });     // n
 railRoute(a, b, { network: EUROPE_NETWORK, speedKmh: 80 }).properties.durationHours;
 ```
 
-### Alternatives (Yen's K-shortest)
+### Alternatives
 
 ```ts
 import { railRouteAlternatives } from 'railroute-ts';
 const routes = railRouteAlternatives(basel, milano, { network: EUROPE_NETWORK, k: 3 });
-// Feature[], sorted by length — baseline first
+// Feature[], shortest first; can be fewer than k
 ```
+
+Each alternative runs at least 20 % of its length more than about 1 km away from the routes before it.
 
 ### Multi-leg itineraries
 
@@ -275,7 +277,7 @@ claude mcp add railroute -- npx -y @railroute-ts/mcp
 ## Roadmap
 
 Shipped in v0.1–0.2: Europe, India, North America and China networks, UIC/IR station-code inputs, gauge-break and
-electrification awareness, train-ferry links, K-shortest alternatives, multi-leg
+electrification awareness, train-ferry links, alternative routes, multi-leg
 itineraries, snap-distance guard.
 
 - **MCP server** (`@railroute-ts/mcp`) so AI agents can call `rail_route` — see [`examples/mcp-server`](https://github.com/openfreightroutes/railroutes/tree/main/examples/mcp-server)

@@ -114,8 +114,6 @@ function snapEnds(
   return [from, to];
 }
 
-const edgeKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-
 class MinHeap {
   private a: Array<[number, string, string]> = []; // [cost, node, gauge-state]
   get size() { return this.a.length; }
@@ -152,7 +150,7 @@ class MinHeap {
 }
 
 interface RouteConstraints {
-  banned?: Set<string>;
+  surcharge?: Map<string, number>; // extra cost per km between two nodes that both have one
   electrifiedOnly?: boolean;
   noFerries?: boolean;
   noHighSpeed?: boolean;
@@ -188,12 +186,12 @@ function dijkstra(
     const arrival = du + (to.get(u) ?? Infinity);
     if (arrival < finalKm) { final = us; finalKm = arrival; }
     for (const e of g.adj.get(u) ?? []) {
-      if (c.banned && c.banned.has(edgeKey(u, e.to))) continue;
       if (c.electrifiedOnly && e.electrified !== true) continue;
       if (c.noFerries && e.ferry) continue;
       if (c.noHighSpeed && e.highspeed) continue;
       const eg = e.gauge ?? ug; // untagged edges inherit, never break gauge
       let cost = e.km;
+      if (c.surcharge) cost += e.km * Math.min(c.surcharge.get(u) ?? 0, c.surcharge.get(e.to) ?? 0);
       if (penalty && ug && e.gauge && !sameGauge(e.gauge, ug)) cost += penalty;
       const vs = sk(e.to, eg);
       const nd = du + cost;
@@ -437,9 +435,16 @@ export interface RailRouteAlternativesOptions extends RailRouteOptions {
   k?: number;
 }
 
+const MIN_NEW_SHARE = 0.2;
+const SURCHARGE_STEP = 0.1; // added along a line each time a search uses it
+const MAX_SEARCHES = 12; // the last one finds ways round up to about twice as long
+const CELL_DEG = 0.01; // about 1 km
+
 /**
- * K-shortest routes (Yen's algorithm): the baseline plus up to k-1 distinct
- * alternatives, sorted by length. Returns fewer when the network offers fewer.
+ * The shortest route, then up to k-1 alternatives sorted by length. Each one runs
+ * at least 20 % of its length away from the routes before it; the other track of
+ * the same line does not count. Returns fewer when there are no more ways round
+ * within about twice the length.
  */
 export function railRouteAlternatives(
   origin: Position | string,
@@ -451,49 +456,42 @@ export function railRouteAlternatives(
   const o = typeof origin === 'string' ? resolveStation(origin) : origin;
   const d = typeof destination === 'string' ? resolveStation(destination) : destination;
   const g = buildGraph(options.network);
-  const best = dijkstra(g, ...snapEnds(g, o, d, options.maxSnapDistanceKm), base);
-  if (!best) throw new NoRouteError();
-  const dst = new Map([[best.path[best.path.length - 1], 0]]);
+  const [from, to] = snapEnds(g, o, d, options.maxSnapDistanceKm);
 
-  const accepted: Array<{ km: number; path: string[] }> = [best];
-  const candidates: Array<{ km: number; path: string[] }> = [];
-  const seen = new Set<string>([best.path.join('>')]);
-
-  while (accepted.length < k) {
-    const prevRoute = accepted[accepted.length - 1];
-    for (let i = 0; i < prevRoute.path.length - 1; i++) {
-      const spur = prevRoute.path[i];
-      const rootPath = prevRoute.path.slice(0, i + 1);
-      const banned = new Set<string>();
-      for (const a of accepted) {
-        if (a.path.length > i && a.path.slice(0, i + 1).join('>') === rootPath.join('>')) {
-          banned.add(edgeKey(a.path[i], a.path[i + 1]));
-        }
+  const found: Array<{ km: number; path: string[] }> = [];
+  const surcharge = new Map<string, number>();
+  const taken = new Set<string>(); // nodes beside a route in `found`
+  for (let search = 0; search < MAX_SEARCHES; search++) {
+    const route = dijkstra(g, from, to, { ...base, surcharge });
+    if (!route) throw new NoRouteError();
+    let extraKm = 0, trackKm = 0, newKm = 0;
+    const cells = new Set<number>();
+    for (let i = 0; i < route.path.length - 1; i++) {
+      const u = route.path[i], v = route.path[i + 1];
+      const a = g.coord.get(u)!, b = g.coord.get(v)!;
+      const km = distKm(a, b);
+      extraKm += km * Math.min(surcharge.get(u) ?? 0, surcharge.get(v) ?? 0);
+      trackKm += km;
+      if (!taken.has(u) || !taken.has(v)) newKm += km;
+      const steps = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / CELL_DEG);
+      for (let s = 0; s <= steps; s++) {
+        const x = Math.floor((a[0] + ((b[0] - a[0]) * s) / steps) / CELL_DEG);
+        const y = Math.floor((a[1] + ((b[1] - a[1]) * s) / steps) / CELL_DEG);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) cells.add((x + dx) * 100_000 + y + dy);
       }
-      const rootSet = new Set(rootPath.slice(0, -1));
-      for (const n of rootSet) for (const { to } of g.adj.get(n) ?? []) banned.add(edgeKey(n, to));
-
-      const spurResult = dijkstra(g, new Map([[spur, 0]]), dst, { ...base, banned });
-      if (!spurResult) continue;
-      const path = [...rootPath.slice(0, -1), ...spurResult.path];
-      const pk = path.join('>');
-      if (seen.has(pk)) continue;
-      seen.add(pk);
-      let km = spurResult.km;
-      for (let j = 0; j < i; j++) {
-        const edges = g.adj.get(prevRoute.path[j]) ?? [];
-        km += edges.find((e) => e.to === prevRoute.path[j + 1])?.km ?? 0;
-      }
-      candidates.push({ km, path });
     }
-    if (!candidates.length) break;
-    candidates.sort((a, b) => a.km - b.km);
-    accepted.push(candidates.shift()!);
+    const isNew = !found.length || newKm > trackKm * MIN_NEW_SHARE;
+    if (isNew) found.push({ km: route.km - extraKm, path: route.path });
+    if (found.length >= k) break;
+    for (const [node, c] of g.coord) {
+      if (!cells.has(Math.floor(c[0] / CELL_DEG) * 100_000 + Math.floor(c[1] / CELL_DEG))) continue;
+      surcharge.set(node, (surcharge.get(node) ?? 0) + SURCHARGE_STEP);
+      if (isNew) taken.add(node);
+    }
   }
 
-  return accepted
-    .sort((a, b) => a.km - b.km)
-    .map((r) => decorate(g, r.km, r.path, options));
+  const [best, ...others] = found;
+  return [best, ...others.sort((a, b) => a.km - b.km)].map((r) => decorate(g, r.km, r.path, options));
 }
 
 /**

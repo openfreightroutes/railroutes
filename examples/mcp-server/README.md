@@ -35,7 +35,7 @@ duration, gauge changes, train-ferry km, snap distances and the route GeoJSON.
 
 ### `rail_route_alternatives`
 
-Up to `k` distinct routes (Yen's K-shortest), sorted by distance — e.g.
+Up to `k` routes over different lines, sorted by distance — e.g.
 Gotthard vs. Lötschberg–Simplon across the Alps. Same options as `rail_route`;
 geometry off by default.
 
