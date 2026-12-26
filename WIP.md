@@ -5,8 +5,11 @@ _Updated: 2026-12-26_
 ## Current state
 - **2026-12-26 demo redesign (branch `feat/demo-close-a-line`)**: click the route to close a line, before/after examples
   from 0.2.1 in `src/before.json`. When the accuracy fix is released, drop "not on npm yet" from `index.html`.
-  The demo leaves out `gaugeChanges`: it counts every hop between mixed-gauge tracks at Irun–Hendaye (11 for
-  Lisbon–Warsaw).
+- **2026-12-26 `gaugeChanges` fixed (branch `fix/gauge-change-count`), needs rebuilt packs**: the map build kept only the
+  first gauge of dual-gauge track (`1435;1668`), so Lisbon–Warsaw reported 11 changes. The build now keeps both and the
+  library reads them: 1 on a rebuilt Europe map, still 7 on the current pack. railroute-ts 0.2.1 cannot read the new
+  tags, so raise the packs' `railroute-ts` minimum when they are rebuilt, and put the new files under a new git tag:
+  never move `networks-v1`, which 0.2.1 loads from the CDN.
 - **2026-12-26 `railRouteAlternatives` rewritten**: it returned the same route on the other track (three of 1,175 km, 19 s,
   Rotterdam–Genoa). Now it searches again with earlier lines 10 % dearer per pass and keeps routes at least 20 % new
   (1,175/1,197/1,250 km, under 1 s). About 1 % of alternatives still double back where the map lacks a crossover.
