@@ -157,14 +157,16 @@ interface RouteConstraints {
   gaugePenaltyKm?: number;
 }
 
+const GAUGE_TIE_KM = 0.1; // stops hops to an equally short track of another gauge alongside
+
 function dijkstra(
   g: Graph,
   from: Map<string, number>,
   to: Map<string, number>,
   c: RouteConstraints = {},
-): { km: number; path: string[] } | null {
+): string[] | null {
   const penalty = c.gaugePenaltyKm ?? 0;
-  // state = node + (last gauge, only when a penalty makes it matter)
+  // state = node, plus the last gauge when there is a penalty
   const sk = (node: string, gauge: string) => (penalty ? `${node} ${gauge}` : node);
   const dist = new Map<string, number>();
   const prev = new Map<string, string>(); // state -> state
@@ -189,10 +191,14 @@ function dijkstra(
       if (c.electrifiedOnly && e.electrified !== true) continue;
       if (c.noFerries && e.ferry) continue;
       if (c.noHighSpeed && e.highspeed) continue;
-      const eg = e.gauge ?? ug; // untagged edges inherit, never break gauge
+      let eg = e.gauge ?? ug; // untagged edges inherit, never break gauge
       let cost = e.km;
       if (c.surcharge) cost += e.km * Math.min(c.surcharge.get(u) ?? 0, c.surcharge.get(e.to) ?? 0);
-      if (penalty && ug && e.gauge && !sameGauge(e.gauge, ug)) cost += penalty;
+      if (ug && e.gauge && ug !== e.gauge) {
+        const shared = sharedGauges(ug, e.gauge);
+        if (shared) eg = shared;
+        else cost += penalty || GAUGE_TIE_KM;
+      }
       const vs = sk(e.to, eg);
       const nd = du + cost;
       if (nd < (dist.get(vs) ?? Infinity)) {
@@ -210,7 +216,7 @@ function dijkstra(
     cur = prev.get(cur)!;
     path.push(nodeOf.get(cur)!);
   }
-  return { km: dist.get(final)! - from.get(nodeOf.get(cur)!)!, path: path.reverse() };
+  return path.reverse();
 }
 
 // ---- stations ----
@@ -248,12 +254,19 @@ export function resolveStation(id: string): Position {
 /**
  * Gauges within 5 mm are the same gauge: OSM tags Russian/CIS track as both 1520
  * and 1524, and Cape gauge as 1067/1065; neither is a physical gauge break.
+ * Takes single gauges, not the '1435;1668' of dual-gauge track.
  */
 export function sameGauge(a: string | undefined, b: string | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   const na = Number(a), nb = Number(b);
   return Number.isFinite(na) && Number.isFinite(nb) && Math.abs(na - nb) <= 5;
+}
+
+/** The gauges of `next` a train on `last` can keep to; dual-gauge track is '1435;1668'. */
+function sharedGauges(last: string, next: string): string {
+  const running = last.split(';');
+  return next.split(';').filter((g) => running.some((r) => sameGauge(r, g))).join(';');
 }
 
 function constraintsOf(options: RailRouteOptions): RouteConstraints {
@@ -267,25 +280,26 @@ function constraintsOf(options: RailRouteOptions): RouteConstraints {
 
 function decorate(
   g: Graph,
-  km: number,
   path: string[],
   options: RailRouteOptions,
 ): RailRouteFeature {
-  const properties: RailRouteFeature['properties'] = { length: km, units: 'kilometers' };
-  // walk the path once to count gauge breaks and ferry distance
+  let km = 0;
   let gaugeChanges = 0;
   let ferryKm = 0;
   let lastGauge: string | undefined;
   for (let i = 0; i < path.length - 1; i++) {
-    const e = (g.adj.get(path[i]) ?? []).find((x) => x.to === path[i + 1]);
-    if (!e) continue;
-    if (e.gauge) {
-      if (lastGauge && !sameGauge(e.gauge, lastGauge)) gaugeChanges++;
-      lastGauge = e.gauge;
+    const tracks = g.adj.get(path[i])!.filter((x) => x.to === path[i + 1]);
+    if (tracks.every((t) => t.gauge)) {
+      const gauge = tracks.map((t) => t.gauge).join(';');
+      const shared = sharedGauges(lastGauge ?? gauge, gauge);
+      if (!shared) gaugeChanges++;
+      lastGauge = shared || gauge;
     }
-    if (e.ferry) ferryKm += e.km;
+    km += tracks[0].km;
+    if (tracks[0].ferry) ferryKm += tracks[0].km;
   }
-  properties.gaugeChanges = gaugeChanges;
+  km += gaugeChanges * (options.gaugeChangePenaltyKm ?? 0);
+  const properties: RailRouteFeature['properties'] = { length: km, units: 'kilometers', gaugeChanges };
   if (ferryKm) properties.ferryKm = ferryKm;
   if (options.speedKmh) properties.durationHours = km / options.speedKmh;
   return {
@@ -305,9 +319,9 @@ export function railRoute(
   const o = typeof origin === 'string' ? resolveStation(origin) : origin;
   const d = typeof destination === 'string' ? resolveStation(destination) : destination;
   const g = buildGraph(options.network);
-  const result = dijkstra(g, ...snapEnds(g, o, d, options.maxSnapDistanceKm), constraintsOf(options));
-  if (!result) throw new NoRouteError();
-  const feature = decorate(g, result.km, result.path, options);
+  const path = dijkstra(g, ...snapEnds(g, o, d, options.maxSnapDistanceKm), constraintsOf(options));
+  if (!path) throw new NoRouteError();
+  const feature = decorate(g, path, options);
   const c = feature.geometry.coordinates;
   feature.properties.originSnapKm = distKm(o, c[0]);
   feature.properties.destinationSnapKm = distKm(d, c[c.length - 1]);
@@ -458,19 +472,18 @@ export function railRouteAlternatives(
   const g = buildGraph(options.network);
   const [from, to] = snapEnds(g, o, d, options.maxSnapDistanceKm);
 
-  const found: Array<{ km: number; path: string[] }> = [];
+  const found: RailRouteFeature[] = [];
   const surcharge = new Map<string, number>();
   const taken = new Set<string>(); // nodes beside a route in `found`
   for (let search = 0; search < MAX_SEARCHES; search++) {
-    const route = dijkstra(g, from, to, { ...base, surcharge });
-    if (!route) throw new NoRouteError();
-    let extraKm = 0, trackKm = 0, newKm = 0;
+    const path = dijkstra(g, from, to, { ...base, surcharge });
+    if (!path) throw new NoRouteError();
+    let trackKm = 0, newKm = 0;
     const cells = new Set<number>();
-    for (let i = 0; i < route.path.length - 1; i++) {
-      const u = route.path[i], v = route.path[i + 1];
+    for (let i = 0; i < path.length - 1; i++) {
+      const u = path[i], v = path[i + 1];
       const a = g.coord.get(u)!, b = g.coord.get(v)!;
       const km = distKm(a, b);
-      extraKm += km * Math.min(surcharge.get(u) ?? 0, surcharge.get(v) ?? 0);
       trackKm += km;
       if (!taken.has(u) || !taken.has(v)) newKm += km;
       const steps = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / CELL_DEG);
@@ -481,7 +494,7 @@ export function railRouteAlternatives(
       }
     }
     const isNew = !found.length || newKm > trackKm * MIN_NEW_SHARE;
-    if (isNew) found.push({ km: route.km - extraKm, path: route.path });
+    if (isNew) found.push(decorate(g, path, options));
     if (found.length >= k) break;
     for (const [node, c] of g.coord) {
       if (!cells.has(Math.floor(c[0] / CELL_DEG) * 100_000 + Math.floor(c[1] / CELL_DEG))) continue;
@@ -491,7 +504,7 @@ export function railRouteAlternatives(
   }
 
   const [best, ...others] = found;
-  return [best, ...others.sort((a, b) => a.km - b.km)].map((r) => decorate(g, r.km, r.path, options));
+  return [best, ...others.sort((a, b) => a.properties.length - b.properties.length)];
 }
 
 /**
