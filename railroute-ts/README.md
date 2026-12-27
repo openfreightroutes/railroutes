@@ -127,20 +127,19 @@ import { INDIA_NETWORK, INDIA_STATIONS } from '@railroute-ts/india';   // npm i 
 registerStations(INDIA_STATIONS);   // 8,476 stations, IR codes from OSM `ref`
 
 railRoute('NDLS', 'CSMT', { network: INDIA_NETWORK, speedKmh: 55 });
-// New Delhi → Mumbai CSMT ≈ 1,434 km (IR timetable: 1,384 km), ~26 h at freight speed
-railRoute('HWH', 'MAS', { network: INDIA_NETWORK });   // Howrah → Chennai Central ≈ 1,742 km
+// New Delhi → Mumbai CSMT ≈ 1,389 km (IR timetable: 1,384 km), ~25 h at freight speed
+railRoute('HWH', 'MAS', { network: INDIA_NETWORK });   // Howrah → Chennai Central ≈ 1,653 km
 railRoute('SBC', [72.84, 18.94], { network: INDIA_NETWORK }); // codes and coordinates mix freely
 ```
 
-Accuracy: 41 of 47 published trunk-line stretches are within 5 % (median error
-0.8 %); versions up to 0.2.1 managed 22, because a station could be tied to the
-wrong track of a double line. Where OSM has a gap or lacks a `usage=main` tag the
-route still detours (Pune–Solapur +246 %, Cuttack–Bhubaneswar +138 %), so check a
-distance before you rely on it:
+Accuracy: 44 of 47 published trunk-line stretches are within 5 % (median error
+0.6 %); versions up to 0.2.1 managed 22, because a station could be tied to the
+wrong track of a double line and breaks in the map were not repaired. Some routes
+still detour (Cuttack–Bhubaneswar +138 %), so check a distance before you rely on it:
 [#17](https://github.com/openfreightroutes/railroutes/issues/17).
 Gauge is carried per edge (broad 1676 mm dominates; remaining metre-gauge shows
-up as `gaugeChanges`). Coverage box: 68–95E, 8–34N; Sri Lanka, Pakistan and
-Bangladesh mainlines are not connected to the Indian graph.
+up as `gaugeChanges`). Coverage box: 68–95E, 8–34N. Bangladesh is connected;
+Pakistan only through Munabao–Khokhrapar (Attari–Wagah–Lahore is missing); Sri Lanka is not.
 
 ### North America — US, Canada, Mexico (FRA/BTS NARN)
 
@@ -149,9 +148,9 @@ import { railRoute } from 'railroute-ts';
 import { NORTH_AMERICA_NETWORK } from '@railroute-ts/north-america';   // npm i @railroute-ts/north-america
 
 railRoute([-118.24, 34.05], [-87.63, 41.88], { network: NORTH_AMERICA_NETWORK, speedKmh: 40 });
-// Los Angeles → Chicago ≈ 3,399 km (BNSF Transcon timetable: 2,200 mi / 3,540 km), ~85 h at intermodal speed
+// Los Angeles → Chicago ≈ 3,396 km (BNSF Transcon timetable: 2,200 mi / 3,540 km), ~85 h at intermodal speed
 railRoute([-123.1, 49.28], [-79.38, 43.65], { network: NORTH_AMERICA_NETWORK }); // Vancouver → Toronto ≈ 4,275 km
-railRoute([-99.5, 27.5], [-99.13, 19.43], { network: NORTH_AMERICA_NETWORK });   // Laredo → Mexico City ≈ 1,186 km
+railRoute([-99.5, 27.5], [-99.13, 19.43], { network: NORTH_AMERICA_NETWORK });   // Laredo → Mexico City ≈ 1,182 km
 ```
 
 Source is the Federal Railroad Administration's **North American Rail Network**
@@ -171,9 +170,9 @@ on this network. Stations: 638 Amtrak/VIA stations by name (`NORTH_AMERICA_STATI
 import { railRoute } from 'railroute-ts';
 import { CHINA_NETWORK } from '@railroute-ts/china';   // npm i @railroute-ts/china
 
-railRoute([121.47, 31.23], [116.4, 39.9], { network: CHINA_NETWORK });   // Shanghai → Beijing ≈ 1,347 km (Jinghu HSR: 1,318 km)
-railRoute([113.26, 23.13], [116.4, 39.9], { network: CHINA_NETWORK });   // Guangzhou → Beijing ≈ 2,302 km (Jingguang: 2,298 km)
-railRoute([106.55, 29.56], [82.57, 45.17], { network: CHINA_NETWORK });  // Chongqing → Alashankou ≈ 3,476 km — the China–Europe land-bridge exit
+railRoute([121.47, 31.23], [116.4, 39.9], { network: CHINA_NETWORK });   // Shanghai → Beijing ≈ 1,346 km (Jinghu HSR: 1,318 km)
+railRoute([113.26, 23.13], [116.4, 39.9], { network: CHINA_NETWORK });   // Guangzhou → Beijing ≈ 2,282 km (Jingguang: 2,298 km)
+railRoute([106.55, 29.56], [82.57, 45.17], { network: CHINA_NETWORK });  // Chongqing → Alashankou ≈ 3,170 km — the China–Europe land-bridge exit
 ```
 
 OSM `usage=main` for China (bbox 73–135E, 18–54N — connected lines in
@@ -231,7 +230,7 @@ import { EUROPE_NETWORK } from '@railroute-ts/europe';
 
 const EURASIA = mergeNetworks([CHINA_NETWORK, CIS_NETWORK, EUROPE_NETWORK]);
 railRoute([106.55, 29.56], [6.78, 51.43], { network: EURASIA, gaugeChangePenaltyKm: 300 });
-// Chongqing → Duisburg, the China–Europe land bridge: ~11,000 km, gaugeChanges: 2
+// Chongqing → Duisburg, the China–Europe land bridge: 9,718 km of track + 600 km penalty, gaugeChanges: 2
 ```
 
 The merged graph is built once and cached like any other network.

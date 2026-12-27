@@ -3,12 +3,18 @@
 _Updated: 2026-12-26_
 
 ## Current state
+- **2026-12-27 all five packs rebuilt (branch `data/rebuild-packs`)**, nothing released: pass 3 hidden-break repair,
+  both gauges of dual-gauge track, and India's untagged track (all 64 tiles). India is within 5 % on 44 of 47 stretches.
+  Pass 3 now joins across a short break before joining the two tracks of a line to each other (it had cut the freight
+  corridor at Asaoti); the limit of about 200 m keeps facing city termini apart (Liverpool Street–Cannon Street).
+  Open: Cuttack–Bhubaneswar +138 %, because `snap` only finds track points, not the line between them.
+  Before submitting the paper, measure its tables again: they describe the 25 December build.
 - **2026-12-26 demo redesign (branch `feat/demo-close-a-line`)**: click the route to close a line, before/after examples
   from 0.2.1 in `src/before.json`. When the accuracy fix is released, drop "not on npm yet" from `index.html`.
-- **2026-12-26 `gaugeChanges` fixed (branch `fix/gauge-change-count`), needs rebuilt packs**: the map build kept only the
+- **2026-12-26 `gaugeChanges` fixed (merged in #25)**: the map build kept only the
   first gauge of dual-gauge track (`1435;1668`), so Lisbon–Warsaw reported 11 changes. The build now keeps both and the
-  library reads them: 1 on a rebuilt Europe map, still 7 on the current pack. railroute-ts 0.2.1 cannot read the new
-  tags, so raise the packs' `railroute-ts` minimum when they are rebuilt, and put the new files under a new git tag:
+  library reads them: 1 on the rebuilt Europe pack. railroute-ts 0.2.1 cannot read the new tags, so at release raise the
+  packs' `railroute-ts` minimum and put the new network files under a new git tag:
   never move `networks-v1`, which 0.2.1 loads from the CDN.
 - **2026-12-26 `railRouteAlternatives` rewritten**: it returned the same route on the other track (three of 1,175 km, 19 s,
   Rotterdam–Genoa). Now it searches again with earlier lines 10 % dearer per pass and keeps routes at least 20 % new
@@ -19,7 +25,7 @@ _Updated: 2026-12-26_
   in the library: `snap` now returns every track within 1 km, 41/47 with the current pack), hidden breaks inside the
   main component (new pass 3 in `build-network.py`, 43/47), and untagged mainline (`fetch-candidates.py` now uses
   4° tiles and resumes; 44 of 64 India tiles done, all of 82°E and west, where it gives 30/31).
-  Next: finish the India tiles, rebuild all packs with pass 3, then release railroute-ts and the packs (needs npm
+  Next: release railroute-ts and the packs (needs npm
   trusted publishing re-linked). Before submitting the paper: official distances instead of Wikipedia, literature search.
 - **2026-10-19 moved to the openfreightroutes org**: repo is now `openfreightroutes/railroutes` (GitHub redirects the
   old URLs). Links, package.json repository/homepage and the network CDN URLs now use openfreightroutes; the old

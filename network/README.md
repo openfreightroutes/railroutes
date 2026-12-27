@@ -12,6 +12,7 @@ python3 fetch-region.py regions/india.json
 # 2. build the network (junction split → giant component → chain contraction → RDP)
 python3 build-network.py india-raw.json ../packages/india/data/network.json - regions/india.json
 #    3rd arg: ferries file or '-' ; 4th arg: region config → writes a `metadata` block
+#    5th arg, used for India: track nobody labelled, from fetch-candidates.py regions/india.json
 
 # 3. stations (key per region: uic_ref Europe, ref = IR code India, name for Amtrak/VIA, name:en China)
 #    stations-only refetch: python3 fetch-stations.py regions/<name>.json  (nwr + out center)

@@ -8,10 +8,10 @@ registerStations(EUROPE_STATIONS);
 registerStations(CIS_STATIONS);
 
 describe('CIS network', () => {
-  it('Moscow -> Vladivostok ≈ 8,500–9,900 km (Trans-Siberian 9,289 km; the shortest path may cut through Manchuria via Manzhouli)', () => {
+  it('Moscow -> Vladivostok ≈ 8,100 km (through Manchuria by the Harbin–Mudanjiang high-speed line; Trans-Siberian 9,289 km)', () => {
     const r = railRoute([37.66, 55.77], [131.88, 43.11], { network: mergeNetworks([CIS_NETWORK, CHINA_NETWORK]) });
-    expect(r.properties.length).toBeGreaterThan(8400);
-    expect(r.properties.length).toBeLessThan(9900);
+    expect(r.properties.length).toBeGreaterThan(7900);
+    expect(r.properties.length).toBeLessThan(8400);
   }, 60_000);
 
   it('Moscow -> Almaty ≈ 3,900–4,800 km, all 1520 mm', () => {
