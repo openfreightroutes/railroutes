@@ -3,11 +3,16 @@
 _Updated: 2026-12-26_
 
 ## Current state
-- **2026-12-27 all five packs rebuilt (branch `data/rebuild-packs`)**, nothing released: pass 3 hidden-break repair,
+- **2026-12-27 stations join the line beside them (branch `fix/snap-to-line`)**: `snap` only found track points, which can
+  be tens of km apart (43 % of Indian stations on a line had none within 1 km). It now splits the segment beside the
+  station for one query; the next query takes the split out. India: 47 of 47 stretches within 5 %, worst 3 %.
+  Keep `OTHER_TRACK_KM` at 1: 0.5 or less loses a stretch and brings back long detours in China. Its price is that
+  stations across a river can look joined (Howrah–BBD Bagh 0.5 km). Open: the lines at Majorda (Goa) are not joined
+  in the India pack, so Cansaulim–Thivim is 1,070 km.
+- **2026-12-27 all five packs rebuilt (merged in #26)**, nothing released: pass 3 hidden-break repair,
   both gauges of dual-gauge track, and India's untagged track (all 64 tiles). India is within 5 % on 44 of 47 stretches.
   Pass 3 now joins across a short break before joining the two tracks of a line to each other (it had cut the freight
   corridor at Asaoti); the limit of about 200 m keeps facing city termini apart (Liverpool Street–Cannon Street).
-  Open: Cuttack–Bhubaneswar +138 %, because `snap` only finds track points, not the line between them.
   Before submitting the paper, measure its tables again: they describe the 25 December build.
 - **2026-12-26 demo redesign (branch `feat/demo-close-a-line`)**: click the route to close a line, before/after examples
   from 0.2.1 in `src/before.json`. When the accuracy fix is released, drop "not on npm yet" from `index.html`.

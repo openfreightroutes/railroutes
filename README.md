@@ -56,7 +56,7 @@ in one stack.
    (Douglas-Peucker, ~100 m). The corridor compresses from 148 MB raw OSM to a
    **1.6 MB asset (0.29 MB gzipped)** with no loss of routable connectivity.
 2. **Library** (`railroute-ts/`): builds an adjacency graph from the network,
-   snaps origin/destination to the nearest node, runs Dijkstra, and decorates
+   snaps origin/destination to the nearest line, runs Dijkstra, and decorates
    the result with `length`, `units`, and `durationHours`.
 
 ## Roadmap

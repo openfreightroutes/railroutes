@@ -20,10 +20,10 @@ describe('railRoute', () => {
     expect(r.properties.length).toBeGreaterThan(220); // 2 deg via B, not 157 km diagonal
   });
 
-  it('snaps off-network points to the nearest node', () => {
+  it('snaps off-network points to the nearest point on a line', () => {
     const r = railRoute([0.1, 0.05], [1.9, -0.05], { network: TOY_NETWORK });
-    expect(r.geometry.coordinates[0]).toEqual([0, 0]);
-    expect(r.geometry.coordinates.at(-1)).toEqual([2, 0]);
+    expect(r.geometry.coordinates[0]).toEqual([0.1, 0]);
+    expect(r.geometry.coordinates.at(-1)).toEqual([1.9, 0]);
   });
 
   it('computes durationHours from speedKmh', () => {
