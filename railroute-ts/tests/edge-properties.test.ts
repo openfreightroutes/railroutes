@@ -96,3 +96,44 @@ describe('gauge equivalence', () => {
     expect(penalised.properties.length).toBeCloseTo(noPenalty.properties.length, 3);
   });
 });
+
+describe('dual-gauge track', () => {
+  const along = (...gauges: string[]): RailNetwork => ({
+    type: 'FeatureCollection',
+    features: gauges.map((gauge, i) => ({
+      type: 'Feature', properties: { gauge }, geometry: { type: 'LineString', coordinates: [[i, 0], [i + 1, 0]] },
+    })),
+  });
+  const cases: Array<[string[], number]> = [
+    [['1668', '1435;1668', '1668'], 0],
+    [['1668', '1435;1668', '1668', '1668;1435', '1435'], 1], // San Sebastián–Hendaye
+    [['1435;1668', '1435', '1435;1668', '1668'], 1], // still a 1435 train on the second dual stretch
+    [['1520', '1435;1524', '1520'], 0],
+    [['1520', '1435;1668', '1435'], 1],
+  ];
+  it.each(cases)('%j needs %i change(s), counted and penalised alike', (gauges, changes) => {
+    const network = along(...gauges);
+    const free = railRoute([0, 0], [gauges.length, 0], { network });
+    const penalised = railRoute([0, 0], [gauges.length, 0], { network, gaugeChangePenaltyKm: 500 });
+    expect(free.properties.gaugeChanges).toBe(changes);
+    expect(penalised.properties.gaugeChanges).toBe(changes);
+    expect(penalised.properties.length).toBeCloseTo(free.properties.length + 500 * changes, 3);
+  });
+
+  it('stays on its own gauge when a track of another gauge alongside is just as short', () => {
+    const network = along('1520', '1520', '1520');
+    network.features[1].geometry.coordinates = [[1, 0], [1.5, 0.1], [2, 0]];
+    network.features.unshift({
+      type: 'Feature', properties: { gauge: '1435' }, geometry: { type: 'LineString', coordinates: [[1, 0], [1.5, -0.1], [2, 0]] },
+    });
+    const r = railRoute([0, 0], [3, 0], { network });
+    expect(r.properties.gaugeChanges).toBe(0);
+    expect(r.geometry.coordinates).toContainEqual([1.5, 0.1]);
+  });
+
+  it('counts two tracks drawn on the same points as one that takes either gauge', () => {
+    const network = along('1668', '1435', '1668');
+    network.features.push({ ...network.features[1], properties: { gauge: '1668' } });
+    expect(railRoute([0, 0], [3, 0], { network }).properties.gaugeChanges).toBe(0);
+  });
+});

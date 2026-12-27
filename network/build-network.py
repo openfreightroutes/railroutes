@@ -13,7 +13,7 @@ are admitted only where a connected chain of them joins two different mainline
 components — i.e. it closes an OSM tagging gap. Everything else in it is ignored.
 """
 import heapq, json, math, os, sys, datetime
-from collections import defaultdict
+from collections import Counter, defaultdict
 sys.setrecursionlimit(100000)
 
 SRC, OUT = sys.argv[1], sys.argv[2]
@@ -25,6 +25,9 @@ MAX_PASS = int(os.environ.get('MAX_PASS', 3))  # benchmark only: 0 = no stitchin
 def dist_km(a, b):
     dx = (b[0]-a[0]) * math.cos(math.radians((a[1]+b[1])/2)) * 111.32
     return math.hypot(dx, (b[1]-a[1]) * 111.32)
+
+def length_km(pts):
+    return sum(dist_km(a, b) for a, b in zip(pts, pts[1:]))
 
 def rdp(pts, eps):
     if len(pts) < 3: return pts
@@ -40,7 +43,7 @@ def rdp(pts, eps):
     return [pts[0],pts[-1]]
 
 def way_props(tags):
-    gauge = (tags.get('gauge') or '').split(';')[0].strip() or None
+    gauge = ';'.join(sorted({g.strip() for g in (tags.get('gauge') or '').split(';') if g.strip()})) or None
     e = tags.get('electrified')
     electrified = None if e is None else (e not in ('no', 'none'))
     highspeed = tags.get('highspeed') == 'yes'
@@ -304,9 +307,9 @@ kept = [e for e in edges if e[0] in main]
 MIN_DETOUR_KM, DETOUR_FACTOR, MAX_ANGLE = 5.0, 10, 35
 adj = defaultdict(list); gauges = defaultdict(set); heading = {}
 for a, b, coords, gauge, *_ in kept:
-    km = sum(dist_km(coords[i], coords[i+1]) for i in range(len(coords)-1))
+    km = length_km(coords)
     adj[a].append((b, km)); adj[b].append((a, km))
-    if gauge: gauges[a].add(gauge); gauges[b].add(gauge)
+    if gauge: gauges[a].update(gauge.split(';')); gauges[b].update(gauge.split(';'))
     for n, back in ((a, coords), (b, coords[::-1])):
         if deg[n] != 1: continue
         end = back[0]
@@ -384,10 +387,23 @@ for i, e in enumerate(kept):
         contracted.append(e)
 kept = contracted
 
+# under 200 m of a gauge that goes no further, between ends that share another, is a tagging slip (Irun-Hendaye)
+MAX_SLIP_KM = 0.2
+tracks = defaultdict(Counter)
+for a, b, coords, gauge, *_ in kept:
+    for g in gauge.split(';') if gauge else (): tracks[a][g] += 1; tracks[b][g] += 1
+slips = 0
+for i, (a, b, coords, gauge, *rest) in enumerate(kept):
+    if not gauge or length_km(coords) > MAX_SLIP_KM: continue
+    own = gauge.split(';')
+    if any(tracks[n][g] > 1 for n in (a, b) for g in own): continue
+    if (tracks[a].keys() & tracks[b].keys()) - set(own): kept[i] = (a, b, coords, None, *rest); slips += 1
+print(f"gauge left out on {slips} mistagged pieces under {MAX_SLIP_KM} km")
+
 feats = []
 def emit(coords, gauge, elec, hs, ferry=False):
     simp = rdp(coords, 0.001)
-    km = sum(dist_km(simp[i], simp[i+1]) for i in range(len(simp)-1))
+    km = length_km(simp)
     if km == 0: return
     props = {"km": round(km, 3)}
     if gauge: props["gauge"] = gauge
