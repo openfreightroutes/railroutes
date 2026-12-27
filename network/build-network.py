@@ -304,7 +304,8 @@ kept = [e for e in edges if e[0] in main]
 # around a 263 km line) it stays hidden. Join a dead end to a nearby node when the
 # way round by rail is far longer than the gap. Across more than MERGE_KM both ends must
 # be dead ends that point at each other, or facing city termini would be joined.
-MIN_DETOUR_KM, DETOUR_FACTOR, MAX_ANGLE = 5.0, 10, 35
+# Where both tracks stop, the facing end wins if under SHORT_BREAK_KM farther than the other track.
+MIN_DETOUR_KM, DETOUR_FACTOR, MAX_ANGLE, SHORT_BREAK_KM = 5.0, 10, 35, 0.2
 adj = defaultdict(list); gauges = defaultdict(set); heading = {}
 for a, b, coords, gauge, *_ in kept:
     km = length_km(coords)
@@ -330,7 +331,8 @@ for n in heading if MAX_PASS >= 3 else ():
             for m in rgrid.get((gx + dx, gy + dy), ()):
                 gap = dist_km(c, node_coord[m])
                 if m == n or gap > BRIDGE_KM or (gauges[n] and gauges[m] and not gauges[n] & gauges[m]): continue
-                if gap <= MERGE_KM or (m in heading and off_course(n, m) <= MAX_ANGLE and off_course(m, n) <= MAX_ANGLE): near.append((gap, m))
+                beside = m in heading and math.cos(heading[n] - heading[m]) > 0
+                if gap <= MERGE_KM or (m in heading and off_course(n, m) <= MAX_ANGLE and off_course(m, n) <= MAX_ANGLE): near.append((gap, beside, m))
     if not near: continue
     limit = max(MIN_DETOUR_KM, DETOUR_FACTOR * max(near)[0])
     reach, heap = {}, [(0, 0, n)]; tick = 0
@@ -340,7 +342,7 @@ for n in heading if MAX_PASS >= 3 else ():
         reach[u] = km
         for v, w in adj[u]:
             if v not in reach and km + w <= limit: tick += 1; heapq.heappush(heap, (km + w, tick, v))
-    for gap, m in sorted(near, key=lambda x: x[0]):
+    for gap, _, m in sorted(near, key=lambda x: x[0] + SHORT_BREAK_KM * x[1]):
         if reach.get(m, limit) >= max(MIN_DETOUR_KM, DETOUR_FACTOR * gap):
             if (m, n) not in done: done[n, m] = gap
             break
