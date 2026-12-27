@@ -9,7 +9,7 @@ export class SnapFailedError extends Error {
     public readonly maxSnapDistanceKm: number,
   ) {
     super(
-      `${endpoint} is ${distanceKm.toFixed(1)} km from the nearest rail node (limit ${maxSnapDistanceKm} km)`,
+      `${endpoint} is ${distanceKm.toFixed(1)} km from the nearest track (limit ${maxSnapDistanceKm} km)`,
     );
     this.name = 'SnapFailedError';
   }
@@ -42,6 +42,8 @@ interface Edge {
 interface Graph {
   adj: Map<string, Edge[]>;
   coord: Map<string, Position>;
+  longestKm: number; // of a segment, ferries aside
+  splits: Array<() => void>; // take out the points the last route added
 }
 
 const graphCache = new WeakMap<RailNetwork, Graph>();
@@ -51,6 +53,7 @@ function buildGraph(network: RailNetwork): Graph {
   if (cached) return cached;
   const adj: Graph['adj'] = new Map();
   const coord: Graph['coord'] = new Map();
+  let longestKm = 0;
   for (const f of network.features) {
     const props = f.properties ?? {};
     const gauge = typeof props.gauge === 'string' ? props.gauge : undefined;
@@ -63,13 +66,14 @@ function buildGraph(network: RailNetwork): Graph {
       const ka = key(a), kb = key(b);
       coord.set(ka, a); coord.set(kb, b);
       const km = distKm(a, b);
+      if (!ferry && km > longestKm) longestKm = km;
       if (!adj.has(ka)) adj.set(ka, []);
       if (!adj.has(kb)) adj.set(kb, []);
       adj.get(ka)!.push({ to: kb, km, gauge, electrified, ferry, highspeed });
       adj.get(kb)!.push({ to: ka, km, gauge, electrified, ferry, highspeed });
     }
   }
-  const g = { adj, coord };
+  const g: Graph = { adj, coord, longestKm, splits: [] };
   graphCache.set(network, g);
   return g;
 }
@@ -87,7 +91,23 @@ function snap(
   for (const [k, c] of g.coord) {
     const d = distKm(c, p);
     if (d < bestKm) bestKm = d;
-    if (d <= bestKm + OTHER_TRACK_KM) near.push([k, d]);
+    if (d <= bestKm + g.longestKm + OTHER_TRACK_KM) near.push([k, d]);
+  }
+  // Track points can be tens of km apart, so look beside the point on every segment too.
+  const beside: Array<{ a: string; b: string; t: number; at: Position; d: number }> = [];
+  const cos = Math.cos((p[1] * Math.PI) / 180);
+  for (const [a, dA] of near) {
+    for (const e of g.adj.get(a)!) {
+      if (e.ferry || a > e.to || dA > bestKm + e.km + OTHER_TRACK_KM) continue;
+      const [ax, ay] = g.coord.get(a)!, [bx, by] = g.coord.get(e.to)!;
+      const dx = (bx - ax) * cos, dy = by - ay;
+      const t = ((p[0] - ax) * cos * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy);
+      if (!(t > 0 && t < 1)) continue;
+      const at: Position = [ax + (bx - ax) * t, ay + (by - ay) * t];
+      const d = distKm(at, p);
+      if (d < bestKm) bestKm = d;
+      beside.push({ a, b: e.to, t, at, d });
+    }
   }
   if (maxSnapDistanceKm !== undefined && bestKm > maxSnapDistanceKm) {
     throw new SnapFailedError(endpoint, bestKm, maxSnapDistanceKm);
@@ -96,6 +116,20 @@ function snap(
   // double line may only meet the other one at a distant junction. The value is a search cost,
   // twice the extra distance, so starting further along the same line never pays off.
   const limit = Math.min(bestKm + OTHER_TRACK_KM, maxSnapDistanceKm ?? Infinity);
+  for (const { a, b, t, at, d } of beside) {
+    const mid = key(at);
+    if (d > limit || g.coord.has(mid)) continue;
+    const fromA = g.adj.get(a)!, fromB = g.adj.get(b)!;
+    g.splits.push(() => {
+      g.adj.set(a, fromA); g.adj.set(b, fromB);
+      g.adj.delete(mid); g.coord.delete(mid);
+    });
+    g.coord.set(mid, at);
+    g.adj.set(mid, fromA.filter((e) => e.to === b).flatMap((e) => [{ ...e, to: a, km: e.km * t }, { ...e, km: e.km * (1 - t) }]));
+    g.adj.set(a, fromA.map((e) => (e.to === b ? { ...e, to: mid, km: e.km * t } : e)));
+    g.adj.set(b, fromB.map((e) => (e.to === a ? { ...e, to: mid, km: e.km * (1 - t) } : e)));
+    near.push([mid, d]);
+  }
   return new Map(near.filter(([, d]) => d <= limit).sort((a, b) => a[1] - b[1]).map(([k, d]) => [k, 2 * (d - bestKm)]));
 }
 
@@ -105,11 +139,15 @@ function snapEnds(
   d: Position,
   maxSnapDistanceKm?: number,
 ): [Map<string, number>, Map<string, number>] {
+  while (g.splits.length) g.splits.pop()!();
   const from = snap(g, o, 'origin', maxSnapDistanceKm);
   const to = snap(g, d, 'destination', maxSnapDistanceKm);
-  // Points this close share tracks, and any shared one would answer 0 km.
-  if ([...from.keys()].some((k) => to.has(k))) {
-    return [new Map([[...from][0]]), new Map([[...to][0]])];
+  // A point both ends can use would answer 0 km, so leave it to the end it suits best.
+  for (const [k, cost] of [...from]) {
+    const other = to.get(k);
+    if (other === undefined) continue;
+    if (cost < other) to.delete(k);
+    else if (cost > 0) from.delete(k);
   }
   return [from, to];
 }

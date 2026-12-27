@@ -132,10 +132,10 @@ railRoute('HWH', 'MAS', { network: INDIA_NETWORK });   // Howrah → Chennai Cen
 railRoute('SBC', [72.84, 18.94], { network: INDIA_NETWORK }); // codes and coordinates mix freely
 ```
 
-Accuracy: 44 of 47 published trunk-line stretches are within 5 % (median error
-0.6 %); versions up to 0.2.1 managed 22, because a station could be tied to the
-wrong track of a double line and breaks in the map were not repaired. Some routes
-still detour (Cuttack–Bhubaneswar +138 %), so check a distance before you rely on it:
+Accuracy: all 47 published trunk-line stretches we checked are within 5 % (median error
+0.4 %); versions up to 0.2.1 managed 22, because stations were tied to a distant track
+point and breaks in the map were not repaired. Routes elsewhere can still detour where
+OSM has gaps, so check a distance before you rely on it:
 [#17](https://github.com/openfreightroutes/railroutes/issues/17).
 Gauge is carried per edge (broad 1676 mm dominates; remaining metre-gauge shows
 up as `gaugeChanges`). Coverage box: 68–95E, 8–34N. Bangladesh is connected;
@@ -199,15 +199,16 @@ railRoute(a, b, { network: EUROPE_NETWORK, gaugeChangePenaltyKm: 200 });  // pen
 
 ### Snap distance
 
-Inputs are snapped to the nearest rail node, or to one up to 1 km further away when
-that saves a detour (the other track of a double line). Results report how far that was
+Inputs join the nearest line at the point beside them, or one up to 1 km further away when
+that saves a detour (the other track of a double line). Two stations facing each other
+across a river can therefore look joined. Results report how far each end was moved
 (`properties.originSnapKm` / `destinationSnapKm`), and you can refuse points that
 are too far from the network — e.g. a point in the sea, or outside the bundled
 coverage — instead of getting a confident route from the wrong place:
 
 ```ts
 railRoute([0, 0], 'Warsaw Central', { network: EUROPE_NETWORK, maxSnapDistanceKm: 50 });
-// throws SnapFailedError: origin is 4072.3 km from the nearest rail node (limit 50 km)
+// throws SnapFailedError: origin is 4062.7 km from the nearest track (limit 50 km)
 ```
 
 ### Errors

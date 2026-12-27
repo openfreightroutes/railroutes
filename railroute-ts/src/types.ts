@@ -34,7 +34,7 @@ export interface RailRouteOptions {
   gaugeChangePenaltyKm?: number;
   /**
    * Reject origin/destination points farther than this many km from the nearest
-   * rail node (throws SnapFailedError). Default: unlimited.
+   * track (throws SnapFailedError). Default: unlimited.
    */
   maxSnapDistanceKm?: number;
 }
@@ -46,9 +46,9 @@ export interface RailRouteProperties {
   legs?: number[];
   gaugeChanges?: number;
   ferryKm?: number;
-  /** Distance (km) the origin was moved to reach the nearest rail node. */
+  /** Distance (km) the origin was moved to reach the track. */
   originSnapKm?: number;
-  /** Distance (km) the destination was moved to reach the nearest rail node. */
+  /** Distance (km) the destination was moved to reach the track. */
   destinationSnapKm?: number;
   [k: string]: unknown;
 }

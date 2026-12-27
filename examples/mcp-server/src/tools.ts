@@ -87,7 +87,7 @@ const commonOptions = {
     .number()
     .positive()
     .optional()
-    .describe('Reject inputs farther than this (km) from the nearest rail node.'),
+    .describe('Reject inputs farther than this (km) from the nearest track.'),
 };
 
 type CommonArgs = {
